@@ -1,0 +1,7 @@
+# Optional: OpenVINO GenAI support (OpenVINO model folders, NPU/GPU/CPU via OpenVINO).
+# Install on top of requirements.txt:  pip install -r requirements-openvino.txt
+openvino
+openvino-genai
+numpy
+# Optional, only for OpenVINO vision-language models (image attachments).
+pillow

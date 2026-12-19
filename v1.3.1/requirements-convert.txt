@@ -1,0 +1,11 @@
+# Needed for "Convert Hugging Face model…" (safetensors -> OpenVINO) and for the vision-encoder
+# projector ("Convert vision encoder…"). The projector also needs llama.cpp's own converter
+# requirements: pip install -r <llama.cpp>/requirements/requirements-convert_hf_to_gguf.txt
+# These are large downloads. CPU PyTorch is enough for conversion:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r requirements-convert.txt
+torch
+transformers
+numpy
+optimum-intel[openvino]
+pillow
