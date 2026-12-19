@@ -218,7 +218,3 @@ logs/                      Logs such as the SearXNG log (created at runtime)
 ## Status
 
 The project is developed primarily on Windows. The backend (API, workspace and shell tools, git and install helpers, page fetching, search filtering and the venv setup) has been tested on Linux, and the interface has been checked in headless Chromium, including the tool parser. Windows and macOS are supported by the code, but the GGUF and OpenVINO model paths have not been exercised end to end on every platform. The deep-research loop depends on the model following the tool protocol, so results vary by model. Tool calls are read even when the model leaves out the closing tag, uses a bare tool name, or wraps the call in a code fence; the call itself is then hidden from the reply. The Hugging Face conversion and the vision-encoder projector have been checked for detection, job handling, cancellation, failure cleanup, staging and attaching the projector to llama-server, using stand-ins for the exporter and for llama.cpp's converter. Neither has yet been run on a real multimodal model. If a conversion fails, the log shown in the app is the first thing to check. Please open an issue if you find a platform-specific problem.
-
-## License
-
-No license has been chosen yet. Add a `LICENSE` file before publishing or accepting contributions.
