@@ -1,220 +1,398 @@
-# Local Model Studio
+Local Model Studio
+https://img.shields.io/badge/License-PolyForm%20Strict%201.0.0-blue.svg
+https://img.shields.io/badge/Status-Source--Available%20(not%20open%20source)-orange.svg
+https://img.shields.io/badge/Copyright-All%20Rights%20Reserved-lightgrey.svg
 
-A local web chat for running language models on your own computer. Local Model Studio serves a browser UI from a small Python server and runs models through [llama.cpp](https://github.com/ggml-org/llama.cpp) (GGUF files) and optionally [OpenVINO GenAI](https://github.com/openvinotoolkit/openvino.genai) (OpenVINO exports). The app itself does not send your conversations to a cloud service.
+A local-first AI studio: streaming chat, an agentic workspace, image generation, and local web search — all running on your own machine against your own model files.
 
-## Features
+This project is source-available, not open source. It is distributed under the PolyForm Strict License 1.0.0. You may download and use it for non-commercial purposes, but you may not modify, redistribute, or republish it without the author's written permission. See License.
 
-- **Chat** with streaming replies, Markdown and syntax-highlighted code, saved conversations, and attachments (text and code files, PDFs with extracted text, and images for vision-capable models).
-- **Search modes** for the web search tool:
-  - **General**: the usual mix of web results.
-  - **News**: news results only. Shopping, coupon and sponsored-looking results are removed, and the newest items come first. Defaults to the past week.
-  - **Deep research**: the model plans sub-questions, searches several times, opens the most relevant sources with `fetch_url`, notes what each says, and writes a report with numbered citations. Searches and page fetches are capped by a budget (8 searches and 12 page fetches by default).
-- **Workspace folder you choose.** Point the file and shell tools at any folder with **Choose folder…**. The choice is remembered in `settings.json`. **Use default** returns to the built-in `workspace/` folder.
-- **Model tools**, one per reply, each with flat parameters:
+Table of contents
+What it is
 
-  | Tool | What it does | Approval |
-  | --- | --- | --- |
-  | `web_search` | Search through the local SearXNG instance (in the chosen search mode). | No |
-  | `fetch_url` | Read the text of a public web page. | No |
-  | `list_directory` | Show the folder tree of the workspace (depth 1 to 4). | No |
-  | `read_file` | Read a file by line range (80 lines by default). | No |
-  | `search_codebase` | Find text across the workspace, optionally limited by extension. | No |
-  | `lint_check` | Check syntax of a Python, C++, JavaScript or TypeScript file without running it. | No |
-  | `code_create` | Create a file in the workspace. | No |
-  | `code_run` | Run a Python or C++ file, or preview HTML, CSS, JavaScript or TypeScript. | Yes, for Python and C++ |
-  | `run_shell` | Run a shell command in the workspace, with a timeout, or in the background. | Yes |
-  | `install_package` | Install a pip package into the workspace virtual environment, or an npm package. | Yes |
-  | `git_status`, `git_diff` | Show the repository status or the diff. | No |
-  | `git_commit` | Stage all changes and commit them with a one-line message. | Yes |
-  | `list_processes`, `kill_process` | List or stop background processes started by `run_shell`. | Yes, for stopping |
-  | `ask_user` | Ask you a question and wait for your answer. | No |
+Features
 
-  Tool output is trimmed to about 3,000 characters (keeping the start and the end) before it goes back to the model, so small models are not flooded.
-- **Vision encoders for GGUF models**: a GGUF language model with a separate safetensors vision encoder can be given its image input. **Convert vision encoder (safetensors)…** turns the encoder folder into a projector file that llama-server loads with `--mmproj`. See *GGUF language model with a separate vision encoder* below.
-- **Hugging Face models**: safetensors folders (text-only or multimodal, with a vision encoder) are converted to OpenVINO with **Convert Hugging Face model…**. Multimodal models keep their vision encoder, so image input still works after conversion. See *Hugging Face safetensors models* below.
-- **Agent mode**: give it a goal, and it plans, reads, edits and runs commands in your workspace folder, one tool call at a time. It works with any loaded model (GGUF or OpenVINO). It saves its progress to `PLAN.md` and `SCRATCHPAD.md`, and resets the model's history from those files when the context gets full. See *Agent mode* below.
-- **Image Studio**: text-to-image, image-to-image and masked inpainting through a local AUTOMATIC1111-compatible API.
-- **Runtime controls**: device selection, context size, llama.cpp threading, batch sizes, KV-cache types, flash attention and n-gram decoding.
+Agentic tools
 
-## Requirements
+Architecture
 
-- Python 3.10 or newer (the server was tested on Python 3.12).
-- A llama.cpp `llama-server` build (see below) for GGUF models.
-- Optional: OpenVINO and openvino-genai for OpenVINO models.
-- Optional: a local SearXNG instance for web search (needed by the search modes).
-- Optional: AUTOMATIC1111 (or a compatible API) for Image Studio.
-- Optional: PyTorch, transformers and optimum-intel, only to convert Hugging Face models (`requirements-convert.txt`).
-- Optional: a llama.cpp source checkout (for `convert_hf_to_gguf.py`), only to convert a vision encoder for a GGUF model. Its converter needs its own requirements, listed in the checkout as `requirements/requirements-convert_hf_to_gguf.txt`.
-- Optional: Git, Node.js (for JavaScript and TypeScript checks), a C++ compiler, and npm, if you want those tools.
-- The browser loads Markdown and code-highlighting libraries from a CDN, so the first page load needs internet access.
+Requirements
 
-## Quick start
+Quick start
 
-```bash
-git clone https://github.com/<your-account>/local-model-studio.git
-cd local-model-studio
-python -m venv .venv
-# Windows:  .venv\Scripts\activate
-# macOS/Linux:  source .venv/bin/activate
-pip install -r requirements.txt
+Configuration
+
+Security notes
+
+License
+
+Credits
+
+What it is
+Local Model Studio is a single-window, dark-themed web interface for running AI models entirely on your own hardware. It supports two model backends side by side:
+
+OpenVINO GenAI — for OpenVINO IR exports (.xml + .bin + tokenizer files), including vision-language exports (openvino_vision_* IR pairs).
+
+llama.cpp (GGUF) — for .gguf model files, served through a managed local llama-server process, with automatic llama-server discovery and optional multimodal projectors (mmproj-*.gguf).
+
+Point it at your models, load one, and you get a complete workbench with no API keys, no cloud calls, and no telemetry. Everything binds to 127.0.0.1.
+
+Features
+💬 Chat
+Streaming responses with markdown rendering, syntax-highlighted code blocks, and per-message copy buttons.
+
+Per-message stats: completion tokens, tokens/second, elapsed seconds.
+
+Conversation history saved to ./chats/*.json with search, rename, and delete.
+
+System prompt, temperature, top-p, max tokens, and a soft "reasoning budget" hint.
+
+PDF attachment support (bounded text extraction, up to 25 MB / 300 pages per upload).
+
+Image attachments for vision-capable models (OpenVINO VLM exports and GGUF models with a projector).
+
+OpenAI-compatible /v1/chat/completions and /v1/models endpoints.
+
+🤖 Agentic mode
+The model can call local workspace tools directly.
+
+Tool calls appear as live activity cards in the chat, with a collapsible thinking panel.
+
+Sensitive actions (shell commands, git operations) require your approval via a confirmation dialog before they run.
+
+Follow-up messages stay inside the same agent session.
+
+An Environment Helper dialog asks for missing details (paths, credentials, etc.) before the agent proceeds.
+
+A dedicated Agent Settings pane exposes the workspace root, context readout, and live tool-event log.
+
+🛠 Workspace
+File browser with a workspace-scoped root and up to 2,000 files.
+
+Inline code editor with language-aware syntax highlighting and a save button.
+
+Run support for Python and C++:
+
+Python runs via the workspace virtual environment (.venv) if present, otherwise the host interpreter.
+
+C++ is compiled with clang++/g++ (-std=c++20) and executed.
+
+Programs are interactive: you can type input into a running process and read its output live.
+
+No time limit on runs; output is capped at 2 MB per session.
+
+Preview support for HTML, CSS, JavaScript, and TypeScript inside a sandboxed <iframe> with a strict Content-Security-Policy.
+
+Syntax checking via python -m ast, g++ -fsyntax-only, node --check, or tsc --noEmit depending on the file type.
+
+One-click workspace virtual environment creation (/
+api/workspace/venv
+).
+
+Workspace root configurable via 
+settings.json
+ or the folder picker; all paths are resolved inside the workspace root and reject .. traversal.
+
+🖼 Image generation
+Text-to-image, image-to-image, and mask-based inpainting.
+
+Adjustable width, height, steps, CFG scale, seed, sampler, and checkpoint.
+
+Optional seamless tiling and Tiled Diffusion (tile size is probed from the running backend's script-info).
+
+A brush-based mask editor with adjustable brush size, draw/erase modes, and a clear button.
+
+Works against any local AUTOMATIC1111 / Forge / ComfyUI-compatible /sdapi/v1/* endpoint (default http://127.0.0.1:7860).
+
+Backend crash recovery: if the connection drops mid-generation, the app probes the backend and either retries once or reports a clear "likely out of memory" message.
+
+🔍 Web search
+Local SearXNG integration for the agent's web_search tool.
+
+Three search modes: general, news, and research (news/research filter out shopping, coupon, and sponsored results).
+
+A background supervisor keeps SearXNG running: it detects an already-running instance, starts one via Docker Compose if a compose file is present, or launches a local source checkout (searx/webapp.py) as a child process.
+
+Optional manual configuration via /api/search/config.
+
+🎛 Model management
+Load and unload OpenVINO or GGUF models without restarting the server.
+
+Real load telemetry: current model, backend, device, context size, vision support, and active llama.cpp options.
+
+Device probing and smoke inference for OpenVINO devices (a tiny one-element Add graph is compiled and run before a real model loads).
+
+Automatic llama-server discovery on startup (PATH, common install locations, and an optional full-drive scan).
+
+Manual override for llama-server, GGUF multimodal projector, OpenVINO IR file or folder, and Hugging Face model folders.
+
+Automatic projector fallback: if llama.cpp refuses a multimodal projector, the model loads text-only and a note explains why.
+
+📝 Chat history
+One JSON file per conversation under ./chats/.
+
+List, create, load, save, and delete conversations via /api/chats.
+
+Each record stores both what the model saw (history) and what the user saw (view), so tool results are preserved across reloads.
+
+📄 PDF attachments
+Uploaded PDFs are parsed with pypdf and converted to plain text for model context.
+
+Bounded to 25 MB per file, 300 pages, and 350,000 characters per attachment.
+
+Encrypted PDFs are rejected with a clear message; scanned PDFs with no selectable text are reported, not OCR'd.
+
+👁 Vision
+OpenVINO VLMPipeline exports accept images in the newest user turn.
+
+GGUF models accept images when a matching mmproj-*.gguf projector is loaded.
+
+Text-only models reject image attachments with a clear error instead of silently dropping them.
+
+🎨 Design
+Single token-based CSS theme shared across every view.
+
+Low-cost, reduced-motion-friendly animation throughout.
+
+Fully responsive: two-column desktop layout collapses to a stacked single column on narrow screens.
+
+Agentic tools
+The agent has access to 6 tool groups (verified against /api/services). Each group maps to one or more local HTTP routes on the Model Studio server.
+
+#	Tool group	What it does	Route(s)
+1	web_search	Query the local SearXNG instance. Supports general, news, and research modes with optional time range.	GET /api/search
+2	fetch_url	Fetch the text content of a URL for the model to read. Local-network and loopback targets are blocked unless LMS_ALLOW_LOCAL_FETCH=1.	GET /api/tools/fetch
+3	workspace_files	Read, list, and search files inside the workspace root. Read is bounded to 2 MB per file and 200 lines per chunk. Includes a syntax-only linter.	GET /api/tools/list_directory
+GET /api/tools/read_file
+GET /api/tools/search_codebase
+GET /api/tools/lint
+4	code_create	Create or overwrite a file in the workspace. Supported languages: Python, C++, HTML, CSS, JavaScript, TypeScript. Extension must match the declared language.	POST /api/workspace/create
+5	code_run	Run a Python or C++ file as an interactive session (stdin/stdout bridged to the chat). HTML/CSS/JS/TS return a sandboxed preview instead.	POST /api/workspace/run
+GET /api/workspace/run/{session_id}
+POST /api/workspace/run/{session_id}/input
+POST /api/workspace/run/{session_id}/stop
+6	shell_and_git	Run shell commands in the workspace and perform git operations. Both require user confirmation in the UI before the route is called. Package installation (pip install, npm install, etc.) is done through shell commands.	POST /api/tools/shell
+POST /api/tools/git
+The /api/services endpoint reports how many of these groups are registered and returns "6 of 6 local tool groups registered" when the server is fully wired up. Model compliance with the tool protocol depends on the selected model.
+
+Architecture
+text
+┌──────────────────────────┐        ┌──────────────────────────────┐
+│  chat.html + studio.css  │◀──────▶│  server.py (FastAPI, 127.0.0.1)│
+│  (browser UI, vanilla)   │  HTTP  │  • /v1/chat/completions      │
+└──────────────────────────┘        │  • /api/*  (model, tools,    │
+                                    │    workspace, image, chat,   │
+                                    │    search, services, runtime)│
+                                    └──────────┬───────────────────┘
+                                               │
+              ┌────────────────────────────────┼────────────────────────────────┐
+              │                                │                                │
+              ▼                                ▼                                ▼
+   ┌──────────────────┐              ┌──────────────────┐              ┌──────────────────┐
+   │ OpenVINO GenAI   │              │ llama-server.exe │              │  Local image API │
+   │ LLMPipeline /    │              │ (GGUF, llama.cpp │              │  (A1111 / Forge  │
+   │ VLMPipeline      │              │  subprocess)     │              │  / ComfyUI)      │
+   └──────────────────┘              └──────────────────┘              └──────────────────┘
+              │                                │
+              ▼                                ▼
+   ┌──────────────────┐              ┌──────────────────┐
+   │ SearXNG          │              │ Workspace root   │
+   │ (Docker or local │              │ (files, .venv,   │
+   │  source checkout)│              │  .build output)  │
+   └──────────────────┘              └──────────────────┘
+server.py — FastAPI app on 127.0.0.1:8080 (override with LMS_PORT). Serves chat.html at /, exposes the REST API, manages model processes, and runs background supervisors for llama-server discovery and SearXNG.
+
+chat.html — single-page front end (HTML + CSS + vanilla JS). All views live in one file.
+
+studio.css — the complete token-based theme for the front end.
+
+settings.json — persisted workspace root and workspace name.
+
+chats/ — one JSON file per saved conversation.
+
+logs/ — searxng.log when a local SearXNG source checkout is launched.
+
+workspace/ — default workspace root; holds user files, .venv/, and .build/.
+
+models/ — default model directory for OpenVINO exports (override with LMS_MODEL_DIR).
+
+Requirements
+Python 3.10+ on the machine running server.py.
+
+FastAPI and Uvicorn (pip install fastapi uvicorn).
+
+Pydantic (comes with FastAPI).
+
+openvino and openvino-genai — only if you load OpenVINO models.
+
+numpy — required for OpenVINO smoke inference and VLM image tensors.
+
+pypdf — only if you attach PDFs.
+
+llama-server (llama-server.exe on Windows) — only if you load GGUF models. It is discovered automatically, or you can point at it manually.
+
+tkinter — required for the native file pickers.
+
+Docker Desktop — optional; only if you want the app to auto-start a Dockerized SearXNG.
+
+A C++ compiler (clang++ or g++) — only for C++ run/syntax check.
+
+node / tsc — only for JavaScript/TypeScript preview and syntax check.
+
+Nothing is required from the network at runtime. All model inference, search, and image generation happen against local endpoints.
+
+Quick start
+Install dependencies
+
+bash
+pip install fastapi uvicorn openvino openvino-genai numpy pypdf
+Place the files
+
+Put server.py, chat.html, studio.css, and settings.json in the same folder. A default settings.json looks like this:
+
+json
+{
+  "workspace": "A:\\LocalAI\\LMS\\00-Testing Workspace",
+  "workspace_name": "00-Testing Workspace"
+}
+workspace is the folder the Workspace tab and the agent's file tools operate on. It is created if it does not exist.
+
+workspace_name is the display label shown in the Workspace header.
+
+Delete the workspace key or set it to "" to fall back to ./workspace.
+
+Run the server
+
+bash
 python server.py
-```
+The server binds to 127.0.0.1:8080 by default. Open http://127.0.0.1:8080 in a browser.
 
-Open **http://127.0.0.1:8080** in your browser.
+Load a model
 
-### Get llama.cpp
+OpenVINO: Model Station → Load model → OpenVINO folder (or OpenVINO XML). The folder must contain openvino_model.xml + matching .bin, or openvino_vision_* IR pairs for VLMs.
 
-Download a prebuilt `llama-server` for your hardware from the [llama.cpp releases page](https://github.com/ggml-org/llama.cpp/releases). Pick a build that matches your accelerator, for example a Vulkan build for most Windows GPUs, a CUDA build for NVIDIA cards, or a CPU build if you have no supported GPU.
+GGUF: Model Station → Load model → GGUF file. llama-server is discovered automatically; use Change llama-server to pick one manually.
 
-The server looks for `llama-server` (`llama-server.exe` on Windows) in this order:
+Optional: connect the image backend
 
-1. The path in the `LLAMA_SERVER_PATH` environment variable.
-2. The folders named in `LLAMA_CPP_DIR` or `LLAMA_HOME`.
-3. Your `PATH`.
-4. Common locations next to `server.py` (such as `./llama.cpp/build/bin`), the current folder, and `~/llama.cpp`.
-5. Your home folder, searched in the background. `LMS_SCAN_ROOTS` changes where this background search looks.
+Start AUTOMATIC1111, Forge, or ComfyUI with --api enabled, listening on http://127.0.0.1:7860 (or set LMS_IMAGE_API). The status pill in the Image tab turns green when it is reachable.
 
-You can always choose the executable yourself with **Change llama-server…** in the sidebar.
+Optional: connect SearXNG
 
-### Get models
+Put a Docker Compose file at ./SearXNG/docker-compose.yml (or set SEARXNG_COMPOSE_FILE), or
 
-- **GGUF**: any `.gguf` file. Use **Choose GGUF model…** and select it. If a single `mmproj-*.gguf` sits next to the model, it is used automatically as the vision projector.
-- **Hugging Face safetensors (text or multimodal)**: a folder with `config.json` and `.safetensors` files is not a GGUF file or an OpenVINO export, so it cannot be loaded directly. Use **Convert Hugging Face model…**, choose the folder, and pick a weight format. The app reports whether the folder is multimodal and names the vision weights it found. Conversion writes an OpenVINO model into `models/converted/`, then loads it. See *Hugging Face safetensors models* below.
-- **OpenVINO**: install `requirements-openvino.txt`, then choose an exported model folder (one containing an `.xml` file and its matching `.bin` weights, plus the tokenizer files). Vision-language exports are detected automatically.
+Put a SearXNG source checkout at ./SearXNG containing searx/webapp.py (or set LMS_SEARXNG_DIR), or
 
-Models can live anywhere on your computer. The `models/` folder in the project is only the default location for file pickers.
+Run SearXNG yourself on http://127.0.0.1:8888 (or set SEARXNG_URL).
 
-### Set up SearXNG (for web search)
+The supervisor keeps it running in the background.
 
-Run SearXNG with Docker Compose. Put its `docker-compose.yml` in a `SearXNG/` folder next to `server.py`, or point `SEARXNG_COMPOSE_FILE` at it. Map the SearXNG container to a host port other than 8080 (8888 is the default), and enable JSON output in its `settings.yml` for best results. Model Studio starts the stack when it is not already running and checks it in the background. Without SearXNG, the chat still works, but search returns an error.
+Configuration
+All configuration is via environment variables and settings.json. Nothing is stored in a database.
 
-### Choose a workspace
+Environment variables
+Variable	Default	Purpose
+LMS_PORT	8080	Port the FastAPI server listens on (loopback only).
+LMS_MODEL_DIR	./models	Default directory for OpenVINO exports.
+LMS_DEFAULT_DEVICE	AUTO	Default OpenVINO device (CPU, GPU, NPU, AUTO).
+LLAMA_DEVICE	(empty)	Default llama.cpp --device value (e.g. Vulkan0, CUDA0). Empty lets llama.cpp choose.
+LLAMA_SERVER_PATH	(empty)	Explicit llama-server path.
+LLAMA_CPP_DIR / LLAMA_HOME	(empty)	Root of a llama.cpp build; llama-server is looked for in common subpaths.
+LMS_SCAN_ROOTS	(empty)	os.pathsep-separated list of folders to scan for llama-server instead of the user's home.
+LMS_FULL_DISK_SCAN	(empty)	Set to 1 to scan every local drive on Windows, or / elsewhere.
+LMS_IMAGE_API	http://127.0.0.1:7860	Default image-generation API URL.
+SEARXNG_URL	http://127.0.0.1:8888	Default SearXNG URL.
+SEARXNG_COMPOSE_FILE	(empty)	Path to a docker-compose.yml for SearXNG.
+LMS_SEARXNG_DIR	(empty)	Path to a SearXNG source checkout containing searx/webapp.py.
+LMS_SEARXNG_PYTHON	(empty)	Python interpreter with SearXNG's dependencies (defaults to sys.executable).
+LMS_DOCKER_DESKTOP	auto-detected	Path to Docker Desktop.exe / Docker.app.
+LMS_ALLOW_LOCAL_FETCH	(empty)	Set to 1 to allow fetch_url to reach loopback / RFC1918 addresses. Disabled by default to prevent SSRF against the host.
+LMS_NGRAM_SPEC_TYPE	ngram-simple	Value passed to --spec-type when n-gram lookup decoding is enabled.
+CXX	(empty)	Explicit C++ compiler path. If empty, 
+clang++
+, 
+g++
+, and c++ are probed in order.
+settings.json
+json
+{
+  "workspace": "A:\\LocalAI\\LMS\\00-Testing Workspace",
+  "workspace_name": "00-Testing Workspace"
+}
+workspace — absolute path to the folder the Workspace tab and agent tools operate on.
 
-Open the **Workspace** tab and click **Choose folder…** to pick the project the file, shell and git tools should work in. Use **Use default** to return to the built-in `workspace/` folder. Your choice is saved in `settings.json`. If that folder is later missing, the app falls back to the default and prints a message in the console.
+workspace_name — display label shown in the Workspace header.
 
-To create a Python environment for the workspace, use **Create project venv**. `install_package` installs pip packages into that environment and needs it to exist.
+Both keys are written back to disk when you change the workspace via the UI (Workspace → Change folder).
 
-### Hugging Face safetensors models
+Runtime state directory
+Folder	Purpose
+./chats/	One {id}.json per saved conversation.
+./logs/	searxng.log when a local SearXNG source checkout is launched.
+./workspace/	Default workspace root. Holds user files, .venv/, and .build/.
+./models/	Default directory for OpenVINO model folders.
+Security notes
+Local Model Studio is designed to be run on a single machine by a single user. Keep these in mind:
 
-Conversion uses optimum-intel's OpenVINO exporter. Install its requirements once:
+Loopback only. The server binds to 127.0.0.1 and is not intended to be exposed to a network. Do not put it behind a public reverse proxy.
 
-```bash
-pip install torch --index-url https://download.pytorch.org/whl/cpu
-pip install -r requirements-convert.txt
-```
+Workspace sandboxing. Every workspace tool resolves paths inside the configured workspace root and rejects .. traversal. It cannot read or write arbitrary files outside that root.
 
-Then, in the sidebar, choose **Convert Hugging Face model…** and select the model folder. The folder must contain `config.json` and `.safetensors` weights.
+Confirmation gates. Shell commands and git operations that change state require an explicit confirmation dialog in the UI before the route is called.
 
-- **Multimodal models** (a vision encoder is found in the config or the weights) are exported with the `image-text-to-text` task. The vision encoder is written as its own OpenVINO model, which the app's vision pipeline loads, so image attachments keep working.
-- **Text-only models** are exported with the text-generation task.
-- **Weight format**: `int4` is the smallest and fastest to start, `int8` is a balance, and `fp16` is the largest and closest to the original.
-- **Output**: `models/converted/<name>-<format>/`. The converted model loads automatically when conversion finishes.
-- **Cancel** stops the exporter and removes the partial output. A failed conversion also removes its output and shows the last lines of the exporter log.
-- **Limits**: the exporter must support the model's architecture. Conversion does not enable `trust_remote_code`, so a model that needs custom Python code will fail instead of running that code. Large models need a lot of RAM while converting. A GGUF language model with a separate safetensors vision encoder is a different case and is not handled by this conversion.
+SSRF protection. fetch_url and the image API reject non-local URLs unless explicitly allowed. LMS_ALLOW_LOCAL_FETCH=1 unlocks loopback/RFC1918 targets for fetch_url at your own risk.
 
-### GGUF language model with a separate vision encoder
+No telemetry. Nothing is sent to third parties.
 
-Some setups keep the language model as a GGUF file and the vision encoder as safetensors weights in their own folder. llama-server cannot read the encoder directly. It needs a projector GGUF, which it loads with `--mmproj`.
+Code execution is real. The Run feature executes Python and C++ files and bridges stdin/stdout. Treat anything the agent can run as code you are willing to run yourself.
 
-1. In the sidebar, choose **Choose llama.cpp source…** and select a llama.cpp source checkout (the folder that contains `convert_hf_to_gguf.py`). The choice is saved in `settings.json`. You can also set `LLAMA_CPP_SOURCE`.
-2. Install the converter's requirements from that checkout: `pip install -r <llama.cpp>/requirements/requirements-convert_hf_to_gguf.txt`. The app checks for `torch` and `numpy` and names what is missing.
-3. Load the GGUF language model, then choose **Convert vision encoder (safetensors)…** and select the encoder folder. The folder must contain `config.json` and the vision `.safetensors` weights. Pick the precision (`f16` is the default).
+License
+Copyright © 2026 Shivansh Kokate. All rights reserved.
 
-The app stages the encoder files, runs llama.cpp's converter in projector mode (`--mmproj`), and writes `models/converted/mmproj-<name>-<precision>.gguf`. It then attaches the projector to the loaded language model and reloads it, so image attachments work. Cancel stops the converter and removes the partial file.
+This project is licensed under the PolyForm Strict License 1.0.0.
 
-Limits: the projector must match the language model it was made for, and the app cannot check that for you. Use an encoder that belongs to the same model family as the language model. The encoder architectures supported are the ones in your llama.cpp checkout. A projector stays attached to the model it was converted for. Loading a different GGUF model later uses that model's own discovered projector, or none.
+Source-available, not open source. This project is not OSI-approved open source. The source code is published so you can read and evaluate it.
 
-### Agent mode
+What you may do: download, view, and run the software for non-commercial purposes (personal, educational, and research use).
 
-Open the **Agent** tab, write a goal, and press **Start agent**. The agent works in the workspace folder you chose.
+What you may not do without the copyright holder's express written permission:
 
-- **Tools**: `read_file` (numbered lines), `replace_lines` (line-range edits), `list_directory`, `search_codebase`, `update_plan` (writes `PLAN.md`), `write_scratchpad` (writes `SCRATCHPAD.md`), and `run_terminal`. Terminal output is cut to 6,000 characters, keeping the start and the end.
-- **Approvals**: terminal commands ask first by default. File edits are applied without asking unless you tick *Ask before each file edit*. A denied action is reported back to the model, which then picks another approach.
-- **Any model**: the agent writes tool calls as text tags, which every model can produce. Models that return native `tool_calls` are also accepted. The loop does not depend on one model's chat template.
-- **Context resets**: the prompt prefix (system prompt, project tree, goal) stays the same between steps, so llama.cpp can reuse its cache. When the history reaches the reset point, the agent asks the model to save `PLAN.md`, then rebuilds the history from `PLAN.md` and `SCRATCHPAD.md`. If the model does not save its plan, the reset happens on the next step anyway. The reset point is capped at 85% of the loaded model's context size, and you can lower it in the tab.
-- **Limits**: the agent stops after 60 steps, after three failed tool calls in a row, or when you press **Stop**. It works inside the workspace folder only: paths that leave it are refused. A terminal command is not sandboxed and can still reach beyond the folder, so keep the approval on for commands you have not read.
-- **Quality**: smaller models make more tool-format mistakes. The app reports each failed call so the model can recover, but a small model may need a more specific goal. Loading a model with at least 16,384 tokens of context gives the agent room to work.
+Modify the software or create derivative works.
 
-## Configuration
+Distribute, copy, republish, or sublicense the software or any part of it.
 
-Settings are read from environment variables. None are required.
+Use the software for commercial purposes.
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `LMS_PORT` | `8080` | Port for the web UI (the server always listens on 127.0.0.1). |
-| `LLAMA_SERVER_PATH` | (unset) | Full path to a `llama-server` executable. |
-| `LLAMA_CPP_DIR`, `LLAMA_HOME` | (unset) | A llama.cpp folder to search for `llama-server`. |
-| `LLAMA_DEVICE` | (empty) | Default llama.cpp device name passed to `--device` (for example `Vulkan0`, `CUDA0`). Empty lets llama.cpp choose. |
-| `LMS_DEFAULT_DEVICE` | `AUTO` | Default device for the device selector: `AUTO`, `GPU`, `CPU` or `NPU`. |
-| `LMS_MODEL_DIR` | `./models` | Folder checked for an OpenVINO model at startup and used as the file picker's starting point. |
-| `LMS_SCAN_ROOTS` | (unset) | Folders (separated by your OS path separator) to search for `llama-server` in the background. |
-| `LMS_FULL_DISK_SCAN` | (unset) | Set to `1` to search every local drive on Windows, or `/` elsewhere. Slow; off by default. |
-| `LMS_ALLOW_LOCAL_FETCH` | (unset) | Set to `1` to let `fetch_url` open addresses on this computer or a private network. Off by default. |
-| `LMS_NGRAM_SPEC_TYPE` | `ngram-simple` | Speculative-decoding type used when n-gram lookup is enabled. |
-| `SEARXNG_URL` | `http://127.0.0.1:8888` | Local SearXNG address. Must be `http` on `127.0.0.1`, `localhost` or `::1`. |
-| `SEARXNG_COMPOSE_FILE` | (unset) | Docker Compose file that starts SearXNG. |
-| `LMS_SEARXNG_DIR` | (unset) | SearXNG source checkout (a folder containing `searx/webapp.py`). |
-| `LMS_SEARXNG_PYTHON` | current Python | Python interpreter that has SearXNG's dependencies installed. |
-| `LMS_DOCKER_DESKTOP` | platform default | Docker Desktop app to open when SearXNG needs Docker. |
-| `LMS_IMAGE_API` | `http://127.0.0.1:7860` | Default address of the local image-generation API. |
-| `CXX` | (unset) | C++ compiler to use for the workspace runner and `lint_check`. Otherwise `clang++`, `g++` or `c++` is used from `PATH`. |
+For the full terms, see the LICENSE file in this repository or the canonical text at:
 
-## Security and safety
+https://polyformproject.org/licenses/strict/1.0.0
 
-- **Local only.** The server binds to `127.0.0.1`. Do not change it to a public address. Actions that change anything use JSON POST requests, which browsers will not send from other websites without a permission check the server does not grant.
-- **Approval before anything that changes things.** The page asks you before a model runs Python or C++, runs a shell command, installs a package, makes a git commit, or stops a process. Declining returns a message to the model, so it does not claim the action happened.
-- **Commands are not sandboxed.** Shell commands and programs run with your user-account permissions. The workspace is only the starting folder: a command can still use absolute paths. Read each command before you approve it.
-- **Background processes are tracked.** `run_shell` in background mode records the process, and `kill_process` can stop only those processes. Background processes are stopped when the server shuts down.
-- **Page fetching is restricted.** `fetch_url` accepts only `http` and `https` addresses without embedded credentials. It refuses addresses on this computer or private networks (checked for the first address and for every redirect), and it reads at most about 1.5 MB. A determined DNS trick could still get around the address check, so keep `LMS_ALLOW_LOCAL_FETCH` off unless you need it.
-- **Promotion filtering is a heuristic.** News and deep-research searches drop results that look like shopping, coupon or sponsored pages. It is a filter based on domains and wording, so it can miss some promotions and can remove a real article by mistake.
-- **Browser previews are isolated.** HTML, CSS, JavaScript and TypeScript previews run in an iframe with a Content-Security-Policy that blocks network access.
-- **Workspace paths are contained.** File tools accept only relative paths inside the workspace. Hidden folders, `node_modules`, `__pycache__`, `dist` and `build` are skipped by listing and search. Git commits never include the tool's scratch folder (`.build`) or the workspace virtual environment (`.venv`).
-- **Model output and web content are data.** Tool results are presented to the model as data, and the tool guidance tells it not to follow instructions found inside files or web pages. A model can still be misled, so review what it asks you to approve.
+If you would like to use this project for commercial purposes, or to modify or redistribute it, you must obtain a separate license from the copyright holder. Contact: shivanshkokate13929@gmail.com.
 
-## Acknowledgements
+Third-party components
+This project depends on third-party software that is not covered by the PolyForm Strict license and remains under its own terms:
 
-The tool-calling guidance this project follows (flat tool schemas, one tool per turn, strict tool blocks, truncated tool output, and a clear stop condition) is **Written by Qwen**. Local Model Studio adapts it to its own tag-based tool protocol rather than strict JSON mode, because the model's replies are also shown to you as text, and a JSON-only mode would force every reply into JSON.
+OpenVINO and OpenVINO GenAI — Apache-2.0.
 
-## Troubleshooting
+llama.cpp — MIT.
 
-- **"Vision projector … was refused by llama.cpp"**: the projector file is not one this llama.cpp build accepts for this model (llama.cpp reports "please use a valid vl gguf mmproj"). The model still loads and answers text, without images. Choose or convert a projector that matches the model, or press **Use text only (remove projector)** to stop trying the file.
-- **"Stopped after 3 failed tool calls"**: the model repeated a tool call that failed. The banner shows the last error. Try again, or use a model that follows the tool format.
-- **Device "Vulkan0" or another GPU is not offered**: check the device list in the sidebar. Only backend ids such as `Vulkan0` or `CUDA0` count as devices. Log lines from `llama-server --list-devices` are ignored.
-- **"llama-server was not found"**: choose the executable with **Change llama-server…**, or set `LLAMA_SERVER_PATH`.
-- **The file picker does not open**: the native pickers use Tkinter. Install the Tkinter package for your Python (on Linux it is usually a separate `python3-tk` package).
-- **C++ programs do not run**: install `clang++` or `g++` and make sure it is on `PATH`. On Windows, MinGW-w64 provides `g++`.
-- **"The image API closed the connection while generating"**: the backend dropped the request. The app checks whether the backend is still answering. If it is not, the backend most likely crashed or ran out of memory, so look at its console window for the error. If it is, the app retries once. Each request's size and settings are printed to the server console, so you can match a failure to the backend's own log.
-- **"The agent stopped after three failed tool calls"**: the last error is shown in the banner. Try again with a more specific goal, or use a model that follows the tool format more reliably.
-- **"The agent will reset its history often"**: the loaded model's context is smaller than 16,384 tokens. Load it again with a larger context size.
-- **Search says it could not reach SearXNG**: start SearXNG (see above) or check `SEARXNG_URL`. Use the **Test** button in the sidebar.
-- **`install_package` says to create the virtual environment**: use **Create project venv** in the Workspace tab first.
-- **`git_commit` says the workspace is not a repository**: open a terminal in the workspace folder and run `git init`. The app does not create repositories for you.
-- **Port already in use**: set `LMS_PORT` to another number and restart.
-- **"Multimodal Hugging Face model … Use Convert Hugging Face model…"**: the folder is a safetensors model. Convert it (the message is expected, not an error in the folder).
-- **"Set the llama.cpp source folder first"**: choose the llama.cpp checkout in the sidebar (or set `LLAMA_CPP_SOURCE`).
-- **"No vision encoder weights were found in that folder"**: choose the folder that holds the encoder's safetensors, not the language model folder.
-- **"llama.cpp's converter stopped with code …"**: the log in the sidebar shows the converter's message. The usual cause is an encoder architecture this llama.cpp version does not support.
-- **"Conversion needs these Python packages"**: install `requirements-convert.txt` into the Python that runs `server.py`.
-- **Conversion failed with "architecture … is not supported"**: the installed optimum-intel does not support this model yet. Upgrade optimum-intel and transformers, or use a model that has an OpenVINO export.
-- **OpenVINO is not detected**: check that `openvino` and `openvino-genai` are installed in the same Python environment you use to run `server.py`.
+FastAPI and Uvicorn — MIT / BSD.
 
-## Project layout
+SearXNG — AGPL-3.0.
 
-```
-server.py                  FastAPI backend: model runtime, tools, SearXNG and image API bridges
-chat.html                  Single-file web interface (served by server.py)
-requirements.txt           Core dependencies
-requirements-openvino.txt  Optional OpenVINO dependencies
-requirements-convert.txt   Optional dependencies for converting Hugging Face models
-PLAN.md, SCRATCHPAD.md     Written by the agent into the workspace folder (created at runtime)
-models/                    Default model folder (contents are not tracked by git)
-models/converted/          OpenVINO models produced by Convert Hugging Face model… (created at runtime)
-settings.json              Saved choices such as the workspace folder (created at runtime)
-chats/                     Saved conversations (created at runtime)
-workspace/                 Default project folder, its venv, and tool scratch files (created at runtime)
-logs/                      Logs such as the SearXNG log (created at runtime)
-```
+AUTOMATIC1111 / Forge / ComfyUI (image backends) — their respective licenses.
 
-## Status
+Any model weights you load — their respective model cards.
 
-The project is developed primarily on Windows. The backend (API, workspace and shell tools, git and install helpers, page fetching, search filtering and the venv setup) has been tested on Linux, and the interface has been checked in headless Chromium, including the tool parser. Windows and macOS are supported by the code, but the GGUF and OpenVINO model paths have not been exercised end to end on every platform. The deep-research loop depends on the model following the tool protocol, so results vary by model. Tool calls are read even when the model leaves out the closing tag, uses a bare tool name, or wraps the call in a code fence; the call itself is then hidden from the reply. The Hugging Face conversion and the vision-encoder projector have been checked for detection, job handling, cancellation, failure cleanup, staging and attaching the projector to llama-server, using stand-ins for the exporter and for llama.cpp's converter. Neither has yet been run on a real multimodal model. If a conversion fails, the log shown in the app is the first thing to check. Please open an issue if you find a platform-specific problem.
+You are responsible for complying with those licenses when you use this app.
+
+Credits
+Built with FastAPI and Uvicorn.
+
+Model inference by OpenVINO GenAI and llama.cpp.
+
+Web search by SearXNG.
+
+Image backend protocol compatible with AUTOMATIC1111 stable-diffusion-webui.
+
+<p align="center"> <sub>Local Model Studio — Copyright © 2026 Shivansh Kokate. Licensed under PolyForm Strict 1.0.0. Source-available, not open source. All rights reserved.</sub> </p>
