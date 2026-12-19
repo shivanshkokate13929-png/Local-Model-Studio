@@ -1,0 +1,1 @@
+this file is completely safe to delete, github does not allow folder-only creation, hence this text file exists, if you delete it, nothing will happen as the application does not need it at all!
