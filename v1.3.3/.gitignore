@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local runtime data created by the app
+chats/
+logs/
+workspace/
+.build/
+
+# Models and other large binaries: keep them out of the repository
+models/*
+!models/.gitkeep
+*.gguf
+
+# Saved choices (workspace folder) and local overrides
+settings.json
+settings.json.tmp
+.env
+*.local.json
